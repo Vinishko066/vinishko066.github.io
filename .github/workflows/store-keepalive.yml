@@ -1,0 +1,31 @@
+# Gods Survival purchase server (Supabase free plan) is paused after a week without database activity.
+# A paused server cannot verify Google Play purchases, so this job touches it once a day.
+# A failed run means the server is down or paused: GitHub emails the repository owner.
+name: Store server keep-alive
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      STORE_URL: https://bjjfgkyteguwjbqbteyj.supabase.co
+      # Public anon key of the store project (shipped in the game; it can only call public functions).
+      STORE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJqamZna3l0ZWd1d2picWJ0ZXlqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NDAyOTksImV4cCI6MjExMzUxNjI5OX0.3ehSKhYkvVBccJd5oMNhvGt73oI0GqQpdFId8wl1Gic
+    steps:
+      - name: Query the purchase server database
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 -X POST "$STORE_URL/rest/v1/rpc/store_keepalive" \
+            -H "apikey: $STORE_ANON_KEY" -H "Authorization: Bearer $STORE_ANON_KEY" \
+            -H "Content-Type: application/json" -d '{}'
+      - name: Keep this schedule enabled (GitHub turns schedules off after 60 days without commits)
+        run: |
+          curl -fsS -X PUT -H "Authorization: Bearer ${{ github.token }}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/store-keepalive.yml/enable"
